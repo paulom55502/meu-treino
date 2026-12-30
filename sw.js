@@ -1,5 +1,5 @@
 // Service worker: funciona offline. Ao mudar o app, troque o numero da versao.
-const CACHE = 'meu-treino-v1';
+const CACHE = 'meu-treino-v2';
 const BASE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

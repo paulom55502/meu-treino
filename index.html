@@ -108,7 +108,7 @@ if(!S.draft){var nx=nextPlanId();
 return'<h1>Qual treino hoje?</h1><p class="sub">'+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'</p><div class="chips">'+
 S.plans.map(function(p){return'<button class="plan" data-start="'+p.id+'"><span><b>'+E(p.name)+'</b><small>'+E(p.focus||'')+' · '+p.ex.length+' exercícios</small></span>'+(p.id===nx?'<span class="tag">Próximo</span>':'')+'</button>'}).join('')+'</div>'+
 (S.plans.length?'':'<p>Crie um plano na aba Planos.</p>')}
-var p=plan(S.draft.planId);
+var p=plan(S.draft.planId);if(!p){S.draft=null;save();return vHoje()}p.ex.forEach(function(e){if(!S.draft.logs[e.id]){var arr=[];for(var i=0;i<Math.max(e.sets,0);i++)arr.push({r:'',w:''});S.draft.logs[e.id]=arr}});
 return'<h1>'+E(p.name)+'</h1><p class="sub">'+E(p.focus||'')+'</p>'+p.ex.map(function(e){
 var pv=prevOf(e.id),sets=S.draft.logs[e.id];
 return'<section class="card ex" data-ex="'+e.id+'"><h3>'+E(e.name)+'</h3><p class="mach">'+E(e.machine||'')+'</p>'+

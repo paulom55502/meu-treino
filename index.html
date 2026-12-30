@@ -38,6 +38,7 @@ h1{font-size:30px;letter-spacing:.2px}
 input,select{width:100%;font:inherit;font-size:18px;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px 8px;min-width:0}
 input.sm{font-size:16px}
 input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.row.drop input{border-style:dashed}
 .lbl{display:grid;grid-template-columns:26px 1fr 1fr 74px;gap:8px;font-size:12px;color:var(--mut);margin-bottom:4px;text-align:center}
 .d{font-size:13px;font-weight:700;text-align:center}
 .up{color:var(--up)}.dn{color:var(--dn)}.eq{color:var(--mut)}
@@ -92,9 +93,14 @@ function num(v){var n=parseFloat(String(v).replace(',','.'));return isNaN(n)?0:n
 function fmt(n){return (Math.round(n*10)/10).toString().replace('.',',')}
 function plan(id){return S.plans.filter(function(p){return p.id===id})[0]}
 function prevOf(exId){for(var i=S.sessions.length-1;i>=0;i--){var l=S.sessions[i].logs[exId];if(l&&l.sets.length)return{date:S.sessions[i].date,sets:l.sets}}return null}
-function vol(sets){return sets.reduce(function(a,s){return a+num(s.r)*num(s.w)},0)}
+function vol(sets){return sets.reduce(function(a,s){return a+num(s.r)*num(s.w)+(s.d||[]).reduce(function(b,x){return b+num(x.r)*num(x.w)},0)},0)}
 function dstr(iso){var d=new Date(iso);return d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}
 function nextPlanId(){if(!S.sessions.length)return S.plans[0]&&S.plans[0].id;var last=S.sessions[S.sessions.length-1].planId;var i=S.plans.map(function(p){return p.id}).indexOf(last);return S.plans[(i+1)%S.plans.length].id}
+function sstr(s){return E(s.r)+'x'+E(s.w)+'kg'+(s.d||[]).map(function(x){return ' ↳ '+E(x.r)+'x'+E(x.w)+'kg'}).join('')}
+function dOn(id){var d=(S.draft&&S.draft.drop)||{};if(d[id]===true)return true;var ls=(S.draft&&S.draft.logs[id])||[];return ls.some(function(s){return s.d&&s.d.length})}
+function drops(id,i,s,pp){var out='',dd=s.d||[],pd=(pp&&pp.d)||[];
+dd.forEach(function(x,j){var q=pd[j];out+='<div class="row drop" data-drow="'+id+':'+i+':'+j+'"><span class="n">↳</span><input inputmode="numeric" data-f="r" value="'+E(x.r)+'" placeholder="'+(q?E(q.r):'0')+'" aria-label="Repetições drop '+(j+1)+'"><input inputmode="decimal" data-f="w" value="'+E(x.w)+'" placeholder="'+(q?E(q.w):'0')+'" aria-label="Carga drop '+(j+1)+'"><button class="btn x" data-deldrop="'+id+':'+i+':'+j+'" aria-label="Remover drop" style="padding:8px 0">✕</button></div>'});
+if(dOn(id))out+='<div style="margin:-2px 0 8px 34px"><button class="btn" data-adddrop="'+id+':'+i+'" style="padding:4px 12px;font-size:14px">+ Drop</button></div>';return out}
 function delta(s,p){if(!p)return['','eq'];if(s.r===''&&s.w==='')return['','eq'];
 var dw=num(s.w)-num(p.w),dr=num(s.r)-num(p.r),t=[];
 if(dw)t.push((dw>0?'+':'')+fmt(dw)+'kg');if(dr)t.push((dr>0?'+':'')+dr+'x');
@@ -111,15 +117,15 @@ S.plans.map(function(p){return'<button class="plan" data-start="'+p.id+'"><span>
 var p=plan(S.draft.planId);if(!p){S.draft=null;save();return vHoje()}p.ex.forEach(function(e){if(!S.draft.logs[e.id]){var arr=[];for(var i=0;i<Math.max(e.sets,0);i++)arr.push({r:'',w:''});S.draft.logs[e.id]=arr}});
 return'<h1>'+E(p.name)+'</h1><p class="sub">'+E(p.focus||'')+'</p>'+p.ex.map(function(e){
 var pv=prevOf(e.id),sets=S.draft.logs[e.id];
-return'<section class="card ex" data-ex="'+e.id+'"><h3>'+E(e.name)+'</h3><p class="mach">'+E(e.machine||'')+'</p>'+
-'<div class="prev">'+(pv?'Último ('+dstr(pv.date)+'): '+pv.sets.map(function(s){return E(s.r)+'x'+E(s.w)+'kg'}).join(' · '):'Primeira vez neste exercício')+'</div>'+
+return'<section class="card ex" data-ex="'+e.id+'"><h3>'+E(e.name)+'</h3><p class="mach">'+E(e.machine||'')+'</p><button class="btn" data-dtoggle="'+e.id+'" aria-pressed="'+dOn(e.id)+'" style="margin-bottom:8px;padding:6px 12px;font-size:14px'+(dOn(e.id)?';background:var(--ac);color:var(--acx);border-color:var(--ac)':'')+'">Drop set: '+(dOn(e.id)?'ligado':'desligado')+'</button>'+
+'<div class="prev">'+(pv?'Último ('+dstr(pv.date)+'): '+pv.sets.map(sstr).join(' · '):'Primeira vez neste exercício')+'</div>'+
 '<div class="lbl"><span></span><span>Reps</span><span>Carga (kg)</span><span>vs. último</span></div>'+
 sets.map(function(s,i){return row(e.id,i,s,pv&&pv.sets[i])}).join('')+
 '<div class="vol" data-vol="'+e.id+'">'+volTxt(sets,pv)+'</div>'+
 '<button class="btn w" data-addset="'+e.id+'" style="margin-top:8px">+ Série</button></section>'}).join('')+
 '<button class="btn p w" data-finish="1">Finalizar treino</button><p style="text-align:center"><button class="btn x" data-cancel="1" style="border:0;background:none">Descartar</button></p>'}
 function row(id,i,s,pp){var d=delta(s,pp);
-return'<div class="row" data-row="'+id+':'+i+'"><span class="n">'+(i+1)+'</span><input inputmode="numeric" data-f="r" value="'+E(s.r)+'" placeholder="'+(pp?E(pp.r):'0')+'" aria-label="Repetições série '+(i+1)+'"><input inputmode="decimal" data-f="w" value="'+E(s.w)+'" placeholder="'+(pp?E(pp.w):'0')+'" aria-label="Carga série '+(i+1)+'"><span class="d '+d[1]+'">'+d[0]+'</span></div>'}
+return'<div class="row" data-row="'+id+':'+i+'"><span class="n">'+(i+1)+'</span><input inputmode="numeric" data-f="r" value="'+E(s.r)+'" placeholder="'+(pp?E(pp.r):'0')+'" aria-label="Repetições série '+(i+1)+'"><input inputmode="decimal" data-f="w" value="'+E(s.w)+'" placeholder="'+(pp?E(pp.w):'0')+'" aria-label="Carga série '+(i+1)+'"><span class="d '+d[1]+'">'+d[0]+'</span></div>'+drops(id,i,s,pp)}
 function volTxt(sets,pv){var v=vol(sets);if(!v)return'<span class="eq">Volume: 0 kg</span>';
 var t='<span>Volume: <b>'+fmt(v)+' kg</b></span>';
 if(pv){var pvv=vol(pv.sets);if(pvv){var pc=Math.round((v-pvv)/pvv*100);t+='<span class="'+(pc>0?'up':pc<0?'dn':'eq')+'">'+(pc>0?'+':'')+pc+'% vs. último</span>'}}return t}
@@ -129,7 +135,7 @@ if(!S.sessions.length)return'<h1>Histórico</h1><p class="sub">Nenhum treino sal
 return'<h1>Histórico</h1><p class="sub">'+S.sessions.length+' treinos registrados</p>'+S.sessions.slice().reverse().map(function(s){
 var keys=Object.keys(s.logs);
 return'<details><summary>'+E(s.planName)+' · '+dstr(s.date)+'</summary>'+keys.map(function(k){var l=s.logs[k];
-return'<p class="hs"><b>'+E(l.name)+'</b> ('+E(l.machine||'')+')<br>'+l.sets.map(function(x){return E(x.r)+'x'+E(x.w)+'kg'}).join(' · ')+'</p>'}).join('')+
+return'<p class="hs"><b>'+E(l.name)+'</b>'+(l.drop?' <span class="tag">Drop set</span>':'')+' ('+E(l.machine||'')+')<br>'+l.sets.map(sstr).join(' · ')+'</p>'}).join('')+
 '<p><button class="btn x" data-delsess="'+s.id+'">Apagar treino</button></p></details>'}).join('')}
 
 function cat(){var c={};Object.keys(CAT).forEach(function(g){c[g]=CAT[g].slice()});(S.custom||[]).forEach(function(x){if(!c[x.g])c[x.g]=[];c[x.g].push([x.n,x.m,x.id])});return c}
@@ -145,7 +151,7 @@ p.ex.map(function(e){return'<div class="li"><span><b>'+E(e.name)+'</b><br><small
 '<button class="btn w" data-newplan="1">+ Novo treino</button>'+
 '<section class="card" style="margin-top:16px"><h3>Backup</h3><p class="sub">Os dados ficam só neste navegador. Copie o texto abaixo para guardar ou cole um backup e importe.</p><textarea id="bk" aria-label="Backup"></textarea><div class="edit"><button class="btn" data-export="1">Gerar backup</button><button class="btn" data-import="1">Importar</button></div></section>'}
 
-document.addEventListener('input',function(ev){var t=ev.target,r=t.closest&&t.closest('[data-row]');if(!r||!S.draft)return;
+document.addEventListener('input',function(ev){var t=ev.target,r=t.closest&&t.closest('[data-row]'),dr=t.closest&&t.closest('[data-drow]');if(dr&&S.draft){var u=dr.getAttribute('data-drow').split(':'),idd=u[0];S.draft.logs[idd][+u[1]].d[+u[2]][t.getAttribute('data-f')]=t.value;save();document.querySelector('[data-vol="'+idd+'"]').innerHTML=volTxt(S.draft.logs[idd],prevOf(idd));return}if(!r||!S.draft)return;
 var q=r.getAttribute('data-row').split(':'),id=q[0],i=+q[1],s=S.draft.logs[id][i];s[t.getAttribute('data-f')]=t.value;save();
 var pv=prevOf(id),d=delta(s,pv&&pv.sets[i]),el=r.querySelector('.d');el.textContent=d[0];el.className='d '+d[1];
 document.querySelector('[data-vol="'+id+'"]').innerHTML=volTxt(S.draft.logs[id],pv)});
@@ -156,10 +162,13 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('button')
 if(b.dataset.tab){tab=b.dataset.tab;render();window.scrollTo(0,0);return}
 if(a=b.dataset.start){var p=plan(a),logs={};p.ex.forEach(function(e){var pv=prevOf(e.id),n=Math.max(e.sets,0),arr=[];for(var i=0;i<n;i++)arr.push({r:'',w:''});logs[e.id]=arr});
 S.draft={planId:a,logs:logs,date:new Date().toISOString()};save();render();window.scrollTo(0,0)}
+else if(a=b.dataset.dtoggle){if(!S.draft.drop)S.draft.drop={};if(dOn(a)){S.draft.logs[a].forEach(function(s){delete s.d});S.draft.drop[a]=false}else S.draft.drop[a]=true;save();render()}
+else if(a=b.dataset.adddrop){var u2=a.split(':'),st2=S.draft.logs[u2[0]][+u2[1]];(st2.d=st2.d||[]).push({r:'',w:''});save();render()}
+else if(a=b.dataset.deldrop){var u3=a.split(':'),st3=S.draft.logs[u3[0]][+u3[1]];st3.d.splice(+u3[2],1);if(!st3.d.length)delete st3.d;save();render()}
 else if(a=b.dataset.addset){S.draft.logs[a].push({r:'',w:''});save();render()}
 else if(b.dataset.cancel){if(confirm&&false){}S.draft=null;save();render()}
 else if(b.dataset.finish){var p2=plan(S.draft.planId),logs2={},any=false;
-p2.ex.forEach(function(e){var st=S.draft.logs[e.id].filter(function(s){return s.r!==''||s.w!==''});if(st.length){any=true;logs2[e.id]={name:e.name,machine:e.machine,sets:st}}});
+p2.ex.forEach(function(e){var st=S.draft.logs[e.id].filter(function(s){return s.r!==''||s.w!==''});st.forEach(function(s){s.d=(s.d||[]).filter(function(x){return x.r!==''||x.w!==''});if(!s.d.length)delete s.d});if(st.length){any=true;logs2[e.id]={name:e.name,machine:e.machine,sets:st,drop:st.some(function(s){return s.d})}}});
 if(!any){toast('Preencha ao menos uma série');return}
 S.sessions.push({id:uid(),date:S.draft.date,planId:p2.id,planName:p2.name,logs:logs2});S.draft=null;save();tab='hist';render();toast('Treino salvo')}
 else if(a=b.dataset.delsess){S.sessions=S.sessions.filter(function(s){return s.id!==a});save();render()}
